@@ -10,3 +10,9 @@ __pycache__/
 .vscode/
 .idea/
 data/memory.json
+.venv/
+__pycache__/
+.env
+*.pyc
+data/research.db
+reports/

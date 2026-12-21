@@ -1,53 +1,52 @@
 
-import re
-import hashlib
-import math
+from fastembed import TextEmbedding
+
+
+# Load a lightweight semantic embedding model
+MODEL_NAME = "BAAI/bge-small-en-v1.5"
+
+embedding_model = TextEmbedding(
+    model_name=MODEL_NAME
+)
 
 
 def create_embeddings(texts):
 
-    vectors = []
+    processed_texts = []
 
     for item in texts:
 
-        # Support both metadata chunks and plain text
         if isinstance(item, dict):
             text = item["content"]
         else:
             text = item
 
-        vector = [0.0] * 128
+        processed_texts.append(text)
 
-        words = re.findall(r"\w+", text.lower())
+    vectors = list(
+        embedding_model.embed(processed_texts)
+    )
 
-        for word in words:
-            hashed = int(
-                hashlib.sha256(word.encode()).hexdigest(), 16
-            )
+    vectors = [
+        vector.tolist()
+        for vector in vectors
+    ]
 
-            index = hashed % 128
-            vector[index] += 1
-
-        magnitude = math.sqrt(sum(x * x for x in vector))
-
-        if magnitude:
-            vector = [x / magnitude for x in vector]
-
-        vectors.append(vector)
-
-    print("METADATA-COMPATIBLE VECTORS CREATED!")
+    print("REAL SEMANTIC EMBEDDINGS CREATED!")
     print("Total vectors:", len(vectors))
 
     if vectors:
         print("Vector dimensions:", len(vectors[0]))
 
     return vectors
+
+
 if __name__ == "__main__":
 
     sample_texts = [
-        "Artificial Intelligence",
-        "Machine Learning",
-        "Deep Learning"
+        "Artificial Intelligence helps machines learn.",
+        "Machine learning is a branch of artificial intelligence.",
+        "Deep learning uses neural networks."
     ]
 
     create_embeddings(sample_texts)

@@ -33,16 +33,31 @@ def search_documents(question, chunks, vectors, top_k=3):
 
     scores.sort(reverse=True)
 
-    print("\n========== PDF SEARCH RESULTS ==========")
+    results = []
 
     for score, index in scores[:top_k]:
 
         chunk = chunks[index]
 
-        print("\nSimilarity:", round(score, 3))
-        print("Source:", chunk["source"])
-        print("Page:", chunk["page"])
-        print("Content:", chunk["content"][:300])
+        result = {
+            "similarity": round(score, 3),
+            "source": chunk["source"],
+            "page": chunk["page"],
+            "content": chunk["content"]
+        }
+
+        results.append(result)
+
+    print("\n========== PDF SEARCH RESULTS ==========")
+
+    for result in results:
+
+        print("\nSimilarity:", result["similarity"])
+        print("Source:", result["source"])
+        print("Page:", result["page"])
+        print("Content:", result["content"][:300])
+
+    return results
 
 
 if __name__ == "__main__":
@@ -56,7 +71,9 @@ if __name__ == "__main__":
     pdf_files = list(pdf_folder.glob("*.pdf"))
 
     if not pdf_files:
+
         print("No PDF found!")
+
     else:
 
         documents = read_pdf(pdf_files[0])
@@ -67,4 +84,10 @@ if __name__ == "__main__":
 
         question = input("\nAsk a question about your PDF: ")
 
-        search_documents(question, chunks, vectors)
+        results = search_documents(
+            question,
+            chunks,
+            vectors
+        )
+
+        print("\nTotal retrieved chunks:", len(results))

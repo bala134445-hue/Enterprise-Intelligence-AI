@@ -1,5 +1,5 @@
-
 import os
+from database import get_all_research
 from pathlib import Path
 from dotenv import load_dotenv
 from tavily import TavilyClient
@@ -57,6 +57,7 @@ def web_search(query):
         }
 
 
+
 def knowledge_search(query):
 
     print("\nKNOWLEDGE BASE SEARCH")
@@ -77,29 +78,48 @@ def knowledge_search(query):
         }
 
     chunks = split_into_chunks(documents)
+
     vectors = create_embeddings(chunks)
 
-    search_documents(query, chunks, vectors)
+    results = search_documents(
+        query,
+        chunks,
+        vectors,
+        top_k=3
+    )
 
     return {
-        "tool": "Knowledge Search",
-        "results": "PDF knowledge search completed."
+        "tool": "Semantic Knowledge Search",
+        "query": query,
+        "results": results
     }
 
 
-# 3. MOCK SQL SEARCH
+
+# 3. SQL SEARCH
+
 def sql_search(query):
 
     if not query.strip().lower().startswith("select"):
         return {
+            "tool": "SQL Search",
             "error": "Only SELECT queries are allowed."
         }
 
-    return {
-        "tool": "SQL Search",
-        "query": query,
-        "results": "Mock database result"
-    }
+    try:
+        records = get_all_research()
+
+        return {
+            "tool": "SQLite Database Search",
+            "query": query,
+            "results": records
+        }
+
+    except Exception as error:
+        return {
+            "tool": "SQLite Database Search",
+            "error": str(error)
+        }
 
 
 # 4. PDF KNOWLEDGE SEARCH

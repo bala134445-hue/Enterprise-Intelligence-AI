@@ -1,9 +1,11 @@
 
 from fastapi import FastAPI
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, FileResponse
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 import json
+from pathlib import Path
 
 from guardrails import validate_question
 from tools import (
@@ -15,23 +17,31 @@ from tools import (
 from memory import save_memory, show_memory
 
 
-# Create FastAPI application
 app = FastAPI(
     title="Enterprise Intelligence Research Agent",
     description="Autonomous Enterprise Research and Intelligence API",
     version="1.0.0"
 )
 
+# CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-# Request model
+# Reports directory
+REPORTS_DIR = (
+    Path(__file__).resolve().parent.parent / "reports"
+)
+
+
 class ResearchRequest(BaseModel):
-    question: str = Field(
-        min_length=5,
-        max_length=500
-    )
+    question: str = Field(min_length=5, max_length=500)
 
 
-# Collect web citations
 def collect_citations(web_result):
 
     citations = []
@@ -40,7 +50,6 @@ def collect_citations(web_result):
         return citations
 
     for item in web_result.get("results", []):
-
         citations.append({
             "title": item.get("title"),
             "url": item.get("url")
@@ -49,7 +58,6 @@ def collect_citations(web_result):
     return citations
 
 
-# Home endpoint
 @app.get("/")
 def home():
 
@@ -58,7 +66,6 @@ def home():
     }
 
 
-# Main research endpoint
 @app.post("/research")
 def research(request: ResearchRequest):
 
@@ -70,33 +77,24 @@ def research(request: ResearchRequest):
             "message": "Invalid or unsafe research question."
         }
 
-    # Real Web Search
     web_result = web_search(question)
-
-    # Knowledge Search
     knowledge_result = knowledge_search(question)
 
-    # SQL Search
-    sql_result = sql_search(
-        "SELECT * FROM research"
-    )
+    sql_result = sql_search("SELECT * FROM research")
 
-    # PDF Search
-    pdf_knowledge_search(question)
+    pdf_result = pdf_knowledge_search(question)
 
-    # Collect citations
     citations = collect_citations(web_result)
 
-    # Prepare response
     result = {
         "question": question,
         "web_search": web_result,
         "knowledge_search": knowledge_result,
         "sql_search": sql_result,
+        "pdf_search": pdf_result,
         "citations": citations
     }
 
-    # Save research history
     save_memory(
         question,
         "Research completed successfully."
@@ -108,7 +106,6 @@ def research(request: ResearchRequest):
     }
 
 
-# SSE Streaming endpoint
 @app.post("/research/stream")
 async def research_stream(request: ResearchRequest):
 
@@ -122,13 +119,11 @@ async def research_stream(request: ResearchRequest):
 
     async def generate():
 
-        # Event 1
         yield "data: " + json.dumps({
             "step": "started",
             "message": "Research started"
         }) + "\n\n"
 
-        # Event 2: Web Search
         web_result = web_search(question)
 
         yield "data: " + json.dumps({
@@ -136,7 +131,6 @@ async def research_stream(request: ResearchRequest):
             "result": web_result
         }) + "\n\n"
 
-        # Event 3: Knowledge Search
         knowledge_result = knowledge_search(question)
 
         yield "data: " + json.dumps({
@@ -144,17 +138,13 @@ async def research_stream(request: ResearchRequest):
             "result": knowledge_result
         }) + "\n\n"
 
-        # Event 4: SQL Search
-        sql_result = sql_search(
-            "SELECT * FROM research"
-        )
+        sql_result = sql_search("SELECT * FROM research")
 
         yield "data: " + json.dumps({
             "step": "sql_search",
             "result": sql_result
         }) + "\n\n"
 
-        # Event 5: Citations
         citations = collect_citations(web_result)
 
         yield "data: " + json.dumps({
@@ -162,13 +152,11 @@ async def research_stream(request: ResearchRequest):
             "result": citations
         }) + "\n\n"
 
-        # Save Memory
         save_memory(
             question,
             "Research completed successfully."
         )
 
-        # Event 6: Completed
         yield "data: " + json.dumps({
             "step": "completed",
             "message": "Research completed"
@@ -177,4 +165,55 @@ async def research_stream(request: ResearchRequest):
     return StreamingResponse(
         generate(),
         media_type="text/event-stream"
+    )
+
+
+# Find latest report
+def get_latest_report(extension):
+
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+
+    files = list(REPORTS_DIR.glob(f"*.{extension}"))
+
+    if not files:
+        return None
+
+    return max(files, key=lambda file: file.stat().st_mtime)
+
+
+# Download PDF
+@app.get("/download/pdf")
+def download_pdf():
+
+    report = get_latest_report("pdf")
+
+    if report is None:
+        return {
+            "status": "error",
+            "message": "No PDF report found."
+        }
+
+    return FileResponse(
+        path=report,
+        filename=report.name,
+        media_type="application/pdf"
+    )
+
+
+# Download TXT
+@app.get("/download/txt")
+def download_txt():
+
+    report = get_latest_report("txt")
+
+    if report is None:
+        return {
+            "status": "error",
+            "message": "No TXT report found."
+        }
+
+    return FileResponse(
+        path=report,
+        filename=report.name,
+        media_type="text/plain"
     )

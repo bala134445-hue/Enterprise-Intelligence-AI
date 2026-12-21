@@ -1,42 +1,27 @@
 
-import json
-from pathlib import Path
-
-MEMORY_FILE = Path(__file__).resolve().parent.parent / "data" / "memory.json"
-
-
-def load_memory():
-    if MEMORY_FILE.exists():
-        with open(MEMORY_FILE, "r", encoding="utf-8") as file:
-            return json.load(file)
-    return []
-
-
-conversation_history = load_memory()
+from database import save_research, get_all_research
 
 
 def save_memory(question, result):
-    conversation_history.append({
-        "question": question,
-        "result": result
-    })
 
-    MEMORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    save_research(question, result)
 
-    with open(MEMORY_FILE, "w", encoding="utf-8") as file:
-        json.dump(conversation_history, file, indent=4)
-
-    print("PERMANENT MEMORY SAVED!")
+    print("PERMANENT MEMORY SAVED TO SQLITE!")
 
 
 def show_memory():
+
     print("\n========== RESEARCH MEMORY ==========")
 
-    if not conversation_history:
+    records = get_all_research()
+
+    if not records:
         print("No previous research found.")
         return
 
-    for i, item in enumerate(conversation_history, start=1):
+    for i, item in enumerate(records, start=1):
+
         print(f"\nResearch {i}")
         print("Question:", item["question"])
         print("Result:", item["result"])
+        print("Created:", item["created_at"])
